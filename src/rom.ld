@@ -10,9 +10,7 @@ MEMORY
 
 SECTIONS
 {
-    . = ORIGIN(ROM);
-
-    .text :
+    .text 0x000F0000 :
     {
         KEEP(*(.text.entry))
         *(.text .text.*)
@@ -25,7 +23,10 @@ SECTIONS
 
     .data :
     {
+        __data_load = LOADADDR(.data);
+        __data_start = .;
         *(.data .data.*)
+        __data_end = .;
     } > RAM AT> ROM
 
     .bss (NOLOAD) :
@@ -36,9 +37,7 @@ SECTIONS
         __bss_end = .;
     } > RAM
 
-    . = 0x000FFFF0;
-
-    .reset_vector :
+    .reset_vector 0x000FFFF0 :
     {
         KEEP(*(.reset_vector))
     } > ROM
