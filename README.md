@@ -10,6 +10,9 @@ hardware and QEMU.
 - Reset-vector far jump to `F000:0000`
 - Real-mode entry point with initialized segment registers and stack
 - Freestanding C entry point (`bios_main`) built with GCC `-m16`
+- PCI bus-0 display-controller discovery
+- VGA PCI expansion-ROM mapping, signature/checksum validation, and initialization
+- INT 10h mode 03h request through the initialized VGA option ROM
 - VGA text output using the VGA text buffer at physical `0xB8000`
 - Port I/O helpers
 - 128 KiB ROM image generation
