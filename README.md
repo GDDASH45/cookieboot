@@ -62,6 +62,10 @@ USB, and NVMe discovery are not implemented. ATAPI devices are detected and
 listed, but El Torito boot is not implemented. FAT support currently reads
 512-byte sectors through legacy ATA PIO, supports superfloppy volumes and
 primary MBR partitions, and does not yet support extended/logical partitions,
-GPT, LBA48, or filesystem writes. CFI images are limited to 448 KiB and are
-entered at `1000:0000` with the BIOS drive number in `DL`. Full BIOS interrupt
+GPT, LBA48, or filesystem writes. CFI images are raw 32-bit x86 flat binaries (not ELF), limited to 448 KiB,
+loaded at physical `0x10000`, and entered there in 32-bit protected mode.
+The handoff ABI is documented in `include/cfi.h`: `EAX` contains the `CFI1`
+magic, `EBX` contains the BIOS drive number, `ESP` is `0x90000`, flat
+segments are loaded, paging is disabled, and interrupts remain disabled.
+CFI code must install its own IDT before enabling interrupts. Full BIOS interrupt
 services and memory detection also remain to be implemented.
