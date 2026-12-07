@@ -3,10 +3,40 @@
 .section .text.entry, "ax"
 .global bios_entry
 .extern bios_main
+.extern __rodata_load
+.extern __rodata_start
+.extern __rodata_size
+.extern __data_load
+.extern __data_start
+.extern __data_size
 
 bios_entry:
     cli
     cld
+
+    /*
+     * Copy .rodata and .data from the ROM image into low RAM.
+     * Their VMA addresses must fit in 16-bit offsets with DS=0.
+     */
+    movw $0xF000, %ax
+    movw %ax, %ds
+    xorw %ax, %ax
+    movw %ax, %es
+
+    movw $__rodata_load - 0xF0000, %si
+    movw $__rodata_start, %di
+    movw $__rodata_size, %cx
+    rep movsb
+
+    movw $0xF000, %ax
+    movw %ax, %ds
+    xorw %ax, %ax
+    movw %ax, %es
+
+    movw $__data_load - 0xF0000, %si
+    movw $__data_start, %di
+    movw $__data_size, %cx
+    rep movsb
 
     /*
      * Initialize real-mode data and stack segments.
