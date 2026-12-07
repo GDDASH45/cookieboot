@@ -299,6 +299,8 @@ void boot_menu(void)
 {
     uint8_t selected = 0;
     uint8_t key;
+    uint8_t extended = 0;
+    uint8_t set2_break = 0;
 
     keyboard_init();
     discover_boot_devices();
@@ -308,24 +310,67 @@ void boot_menu(void)
     {
         key = keyboard_read();
 
-        /* Ignore key releases and the extended-key prefix. */
-        if (key == 0xE0 || key == 0xE1)
+        /*
+         * Support both translated Set 1 and native Set 2 scan codes.
+         * With controller translation enabled, arrows are E0 48/E0 50.
+         * Without translation, they are E0 75/E0 72 and releases use F0.
+         */
+        if (key == 0xE0)
+        {
+            extended = 1;
             continue;
-        if (key & 0x80)
-            continue;
+        }
 
-        if (key == 0x48 && device_count)
+        if (key == 0xE1)
+        {
+            extended = 0;
+            set2_break = 0;
+            continue;
+        }
+
+        if (key == 0xF0)
+        {
+            set2_break = 1;
+            continue;
+        }
+
+        /* Set 1 break codes have bit 7 set; Set 2 uses the F0 prefix. */
+        if ((key & 0x80) || set2_break)
+        {
+            extended = 0;
+            set2_break = 0;
+            continue;
+        }
+
+        uint8_t action = 0;
+
+        if (extended)
+        {
+            if (key == 0x48 || key == 0x75)
+                action = 1; /* Up */
+            else if (key == 0x50 || key == 0x72)
+                action = 2; /* Down */
+        }
+        else if (key == 0x1C || key == 0x5A)
+        {
+            action = 3; /* Enter */
+        }
+
+        extended = 0;
+        set2_break = 0;
+
+        if (action == 1 && device_count)
         {
             selected = selected ? (uint8_t)(selected - 1)
                                 : (uint8_t)(device_count - 1);
             draw_menu(selected);
         }
-        else if (key == 0x50 && device_count)
+        else if (action == 2 && device_count)
         {
             selected = (uint8_t)((selected + 1) % device_count);
             draw_menu(selected);
         }
-        else if (key == 0x1C && device_count)
+        else if (action == 3 && device_count)
         {
             boot_selected(&devices[selected]);
             draw_menu(selected);
