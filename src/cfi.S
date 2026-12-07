@@ -66,10 +66,10 @@ cfi_gdt:
     .long 0x00CF9A00
     .long 0x0000FFFF
     .long 0x00CF9200
+cfi_gdt_end:
 
 cfi_gdt_pointer:
-    .word (cfi_gdt_pointer_end - cfi_gdt - 1)
+    .word (cfi_gdt_end - cfi_gdt - 1)
     .long cfi_gdt
-cfi_gdt_pointer_end:
 
 .section .note.GNU-stack,"",@progbits
