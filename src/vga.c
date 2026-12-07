@@ -3,12 +3,79 @@
 #include "io.h"
 
 /*
- * In real mode, DS=0 cannot address 0xB8000 directly:
- * the segment limit is 64 KiB. Use GS=0xB800 and small
- * offsets into VGA text memory instead.
+ * VGA text memory is at physical 0xB8000. In real mode, use GS=0xB800
+ * and offsets within the segment rather than an offset of 0xB8000
+ * through DS=0.
  */
 static uint16_t cursor_x;
 static uint16_t cursor_y;
+
+static void vga_write_indexed(uint16_t index_port, uint8_t index,
+                              uint8_t value)
+{
+    outb(index_port, index);
+    outb((uint16_t)(index_port + 1), value);
+}
+
+static void vga_write_attribute(uint8_t index, uint8_t value)
+{
+    /* Reading the input-status register resets the attribute flip-flop. */
+    (void)inb(0x3DA);
+    outb(0x3C0, index);
+    outb(0x3C0, value);
+}
+
+static void vga_set_mode_03(void)
+{
+    static const uint8_t sequencer[] = {
+        0x03, 0x00, 0x03, 0x00, 0x02
+    };
+
+    static const uint8_t crtc[] = {
+        0x5F, 0x4F, 0x50, 0x82, 0x54,
+        0x80, 0xBF, 0x1F, 0x00, 0x4F,
+        0x0D, 0x0E, 0x00, 0x00, 0x00,
+        0x00, 0x9C, 0x0E, 0x8F, 0x28,
+        0x1F, 0x96, 0xB9, 0xA3, 0xFF
+    };
+
+    static const uint8_t graphics[] = {
+        0x00, 0x00, 0x00, 0x00, 0x00,
+        0x10, 0x0E, 0x00, 0xFF
+    };
+
+    static const uint8_t attributes[] = {
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x14, 0x07,
+        0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F,
+        0x0C, 0x00, 0x0F, 0x08, 0x00
+    };
+
+    /* Enter sequencer reset while changing the clocking configuration. */
+    vga_write_indexed(0x3C4, 0x00, 0x01);
+    outb(0x3C2, 0x63);
+
+    for (uint8_t i = 1; i < sizeof(sequencer); i++)
+        vga_write_indexed(0x3C4, i, sequencer[i]);
+
+    vga_write_indexed(0x3C4, 0x00, sequencer[0]);
+
+    /* Unlock CRTC registers 0-7 before programming the timing registers. */
+    outb(0x3D4, 0x11);
+    outb(0x3D5, (uint8_t)(inb(0x3D5) & 0x7F));
+
+    for (uint8_t i = 0; i < sizeof(crtc); i++)
+        vga_write_indexed(0x3D4, i, crtc[i]);
+
+    for (uint8_t i = 0; i < sizeof(graphics); i++)
+        vga_write_indexed(0x3CE, i, graphics[i]);
+
+    for (uint8_t i = 0; i < sizeof(attributes); i++)
+        vga_write_attribute(i, attributes[i]);
+
+    /* Re-enable the display output after the attribute-controller writes. */
+    (void)inb(0x3DA);
+    outb(0x3C0, 0x20);
+}
 
 static inline void vga_set_segment(void)
 {
@@ -50,6 +117,7 @@ static inline uint16_t vga_load(uint32_t index)
 
 void vga_init(void)
 {
+    vga_set_mode_03();
     vga_set_segment();
 
     cursor_x = 0;
