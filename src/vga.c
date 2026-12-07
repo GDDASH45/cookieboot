@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include "vga.h"
 #include "io.h"
+#include "font.h"
 
 /*
  * VGA text memory is at physical 0xB8000. In real mode, use GS=0xB800
@@ -77,6 +78,81 @@ static void vga_set_mode_03(void)
     outb(0x3C0, 0x20);
 }
 
+
+/*
+ * Upload the built-in 8x8 font to VGA plane 2. The 8 scanlines are doubled
+ * to make a 8x16 character cell, matching mode 03h. Each VGA glyph slot
+ * occupies 32 bytes; the remaining bytes are left zeroed.
+ */
+static void vga_load_font(void)
+{
+    /* Select plane 2 and disable odd/even addressing. */
+    vga_write_indexed(0x3C4, 0x02, 0x04);
+    vga_write_indexed(0x3C4, 0x04, 0x06);
+
+    vga_write_indexed(0x3CE, 0x04, 0x02);
+    vga_write_indexed(0x3CE, 0x05, 0x00);
+    vga_write_indexed(0x3CE, 0x06, 0x04);
+
+    __asm__ volatile (
+        "movw $0xA000, %%ax\n"
+        "movw %%ax, %%gs"
+        :
+        :
+        : "eax"
+    );
+
+    for (uint32_t ch = 0; ch < 256; ch++)
+    {
+        for (uint32_t row = 0; row < 16; row++)
+        {
+            uint8_t bits = 0;
+
+            if (ch < 128)
+                bits = cookie_font8x8[ch][row >> 1];
+
+            uint32_t offset = ch * 32 + row;
+
+            __asm__ volatile (
+                "movb %1, %%gs:(%0)"
+                :
+                : "r"(offset), "q"(bits)
+                : "memory"
+            );
+        }
+
+        /* Clear the unused half of this 32-byte glyph slot. */
+        for (uint32_t row = 16; row < 32; row++)
+        {
+            uint32_t offset = ch * 32 + row;
+
+            __asm__ volatile (
+                "movb $0, %%gs:(%0)"
+                :
+                : "r"(offset)
+                : "memory"
+            );
+        }
+    }
+
+    /* Restore the normal text-mode memory layout. */
+    vga_write_indexed(0x3CE, 0x04, 0x00);
+    vga_write_indexed(0x3CE, 0x05, 0x10);
+    vga_write_indexed(0x3CE, 0x06, 0x0E);
+
+    vga_write_indexed(0x3C4, 0x02, 0x03);
+    vga_write_indexed(0x3C4, 0x04, 0x02);
+
+    /* Restore GS to the text buffer segment. */
+    __asm__ volatile (
+        "movw $0xB800, %%ax\n"
+        "movw %%ax, %%gs"
+        :
+        :
+        : "eax"
+    );
+}
+
 static inline void vga_set_segment(void)
 {
     __asm__ volatile (
@@ -118,6 +194,7 @@ static inline uint16_t vga_load(uint32_t index)
 void vga_init(void)
 {
     vga_set_mode_03();
+    vga_load_font();
     vga_set_segment();
 
     cursor_x = 0;
