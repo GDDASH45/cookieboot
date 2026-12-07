@@ -3,6 +3,8 @@
 #include "io.h"
 #include "vga.h"
 
+extern void cfi_enter(uint32_t bios_drive);
+
 #define ATA_DATA       0
 #define ATA_SECCOUNT   2
 #define ATA_LBA0       3
@@ -579,20 +581,11 @@ int fat_boot_cfi(uint16_t io, uint16_t control,
 
     vga_print("Starting CFI bootloader...\n", VGA_COLOR_GREEN);
 
-    __asm__ volatile (
-        "cli\n"
-        "cld\n"
-        "xorw %%ax, %%ax\n"
-        "movw %%ax, %%ds\n"
-        "movw %%ax, %%es\n"
-        "movw %%ax, %%ss\n"
-        "movw $0x7000, %%sp\n"
-        "movb %b0, %%dl\n"
-        "ljmp $0x1000, $0x0000"
-        :
-        : "b"(bios_drive)
-        : "eax", "edx", "memory"
-    );
+    /*
+     * Switch to 32-bit protected mode and jump to the flat CFI image.
+     * cfi_enter() does not return.
+     */
+    cfi_enter((uint32_t)bios_drive);
 
     for (;;)
         __asm__ volatile ("cli; hlt");
