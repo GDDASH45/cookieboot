@@ -9,6 +9,8 @@
 .extern __data_load
 .extern __data_start
 .extern __data_size
+.extern __bss_start
+.extern __bss_size
 
 bios_entry:
     cli
@@ -37,6 +39,15 @@ bios_entry:
     movw $__data_start, %di
     movw $__data_size, %cx
     rep movsb
+
+    /*
+     * Clear zero-initialized globals before entering C.
+     */
+    xorw %ax, %ax
+    movw %ax, %es
+    movw $__bss_start, %di
+    movw $__bss_size, %cx
+    rep stosb
 
     /*
      * Initialize real-mode data and stack segments.
