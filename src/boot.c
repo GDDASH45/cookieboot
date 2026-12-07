@@ -191,10 +191,10 @@ static void boot_selected(const struct boot_device *device)
         "movw %%ax, %%es\n"
         "movw %%ax, %%ss\n"
         "movw $0x7C00, %%sp\n"
-        "movb %0, %%dl\n"
+        "movb %b0, %%dl\n"
         "ljmp $0x0000, $0x7C00"
         :
-        : "q"(device->bios_drive)
+        : "b"(device->bios_drive)
         : "eax", "edx", "memory"
     );
 
