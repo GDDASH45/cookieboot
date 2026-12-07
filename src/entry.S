@@ -9,7 +9,7 @@ bios_entry:
     cld
 
     /*
-     * Initialize real-mode segments.
+     * Initialize real-mode data and stack segments.
      */
     xorw %ax, %ax
     movw %ax, %ds
@@ -17,21 +17,13 @@ bios_entry:
     movw %ax, %ss
 
     /*
-     * Initialize a 32-bit-compatible stack.
-     * Stack is below the conventional BIOS data area.
+     * GCC -m16 uses 32-bit stack operations.
+     * Explicitly initialize all of ESP, not only SP.
      */
-    movw $0x7000, %sp
-    movl %esp, %eax
-    andl $0xFFFF0000, %eax
-    orl $0x00007000, %eax
-    movl %eax, %esp
-
-    movw $0x00E9, %dx
-    movb $'B', %al
-    outb %al, %dx
+    movl $0x00007000, %esp
 
     /*
-     * Call GCC -m16 C code.
+     * Enter the freestanding C firmware core.
      */
     calll bios_main
 
@@ -45,6 +37,10 @@ bios_halt:
 .global bios_reset
 
 bios_reset:
+    /*
+     * Reset vector at physical 0xFFFF0:
+     * far jump to F000:0000 (physical 0xF0000).
+     */
     .byte 0xEA
     .word 0x0000
     .word 0xF000
