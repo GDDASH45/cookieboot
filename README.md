@@ -54,6 +54,7 @@ firmware can write bytes to I/O port `0xE9`.
 
 ## Status
 
-This is an early firmware bring-up project, not yet a complete PC BIOS. Device
-initialization, interrupt services, disk services, memory detection, and boot
-device selection remain to be implemented.
+This is an early firmware bring-up project, not yet a complete PC BIOS. Floppy,
+USB, and NVMe discovery are not implemented. ATAPI devices are detected and
+listed, but El Torito CD-ROM boot is not implemented. Full BIOS interrupt
+services and memory detection also remain to be implemented.
