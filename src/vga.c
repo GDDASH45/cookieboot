@@ -79,6 +79,14 @@ static void vga_set_mode_03(void)
 }
 
 
+static uint8_t vga_reverse_bits(uint8_t value)
+{
+    value = (uint8_t)((value >> 4) | (value << 4));
+    value = (uint8_t)(((value & 0xCC) >> 2) | ((value & 0x33) << 2));
+    value = (uint8_t)(((value & 0xAA) >> 1) | ((value & 0x55) << 1));
+    return value;
+}
+
 /*
  * Upload the built-in 8x8 font to VGA plane 2. The 8 scanlines are doubled
  * to make a 8x16 character cell, matching mode 03h. Each VGA glyph slot
@@ -109,7 +117,7 @@ static void vga_load_font(void)
             uint8_t bits = 0;
 
             if (ch < 128)
-                bits = cookie_font8x8[ch][row >> 1];
+                bits = vga_reverse_bits(cookie_font8x8[ch][row >> 1]);
 
             uint32_t offset = ch * 32 + row;
 
