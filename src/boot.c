@@ -33,6 +33,7 @@ struct boot_device {
     uint16_t io;
     uint16_t control;
     uint8_t drive;
+    uint8_t bios_drive;
     uint8_t type;
     const char *name;
 };
@@ -66,7 +67,7 @@ static int ata_wait(uint16_t io, uint8_t mask, uint8_t value)
 }
 
 static int ata_probe(uint16_t io, uint16_t control,
-                     uint8_t drive, const char *name)
+                     uint8_t drive, uint8_t bios_drive, const char *name)
 {
     outb(io + ATA_REG_DRIVE, (uint8_t)(0xA0 | (drive << 4)));
     ata_delay(control);
@@ -113,6 +114,7 @@ static int ata_probe(uint16_t io, uint16_t control,
     device->io = io;
     device->control = control;
     device->drive = drive;
+    device->bios_drive = bios_drive;
     device->type = type;
     device->name = name;
     return 1;
@@ -122,10 +124,10 @@ static void discover_boot_devices(void)
 {
     device_count = 0;
 
-    ata_probe(ATA_PRIMARY_IO, ATA_PRIMARY_CTRL, 0, "Primary Master");
-    ata_probe(ATA_PRIMARY_IO, ATA_PRIMARY_CTRL, 1, "Primary Slave");
-    ata_probe(ATA_SECONDARY_IO, ATA_SECONDARY_CTRL, 0, "Secondary Master");
-    ata_probe(ATA_SECONDARY_IO, ATA_SECONDARY_CTRL, 1, "Secondary Slave");
+    ata_probe(ATA_PRIMARY_IO, ATA_PRIMARY_CTRL, 0, 0x80, "Primary Master");
+    ata_probe(ATA_PRIMARY_IO, ATA_PRIMARY_CTRL, 1, 0x81, "Primary Slave");
+    ata_probe(ATA_SECONDARY_IO, ATA_SECONDARY_CTRL, 0, 0x82, "Secondary Master");
+    ata_probe(ATA_SECONDARY_IO, ATA_SECONDARY_CTRL, 1, 0x83, "Secondary Slave");
 }
 
 static int ata_read_boot_sector(const struct boot_device *device)
@@ -189,10 +191,11 @@ static void boot_selected(const struct boot_device *device)
         "movw %%ax, %%es\n"
         "movw %%ax, %%ss\n"
         "movw $0x7C00, %%sp\n"
+        "movb %0, %%dl\n"
         "ljmp $0x0000, $0x7C00"
         :
-        :
-        : "eax", "memory"
+        : "q"(device->bios_drive)
+        : "eax", "edx", "memory"
     );
 
     for (;;)
