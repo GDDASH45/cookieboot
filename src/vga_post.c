@@ -11,12 +11,15 @@ static uint8_t vga_rom_read8(uint32_t offset)
     uint8_t value;
 
     __asm__ volatile (
+        "movl %1, %%edx\n"
+        "pushw %%fs\n"
         "movw $0xC000, %%ax\n"
         "movw %%ax, %%fs\n"
-        "movb %%fs:(%1), %0"
+        "movb %%fs:(%%edx), %0\n"
+        "popw %%fs"
         : "=q"(value)
         : "r"(offset)
-        : "eax"
+        : "eax", "edx", "memory"
     );
 
     return value;
@@ -63,19 +66,22 @@ static void vga_call_option_rom(uint16_t bdf)
     /*
      * PCI VGA option-ROM entry convention:
      * AX = PCI BDF, BX = DX = FFFFh, ES:DI = system BIOS PnP pointer.
+     * CookieBIOS does not publish a PnP BIOS structure yet, so ES:DI is
+     * null. The far-call bytes encode the 16:16 pointer C000:0003.
      *
-     * CookieBIOS does not publish a PnP BIOS installation structure yet,
-     * so ES:DI is deliberately null rather than pointing into the option ROM.
-     * The explicit far-call bytes encode a 16:16 pointer C000:0003.
+     * Save all general and segment registers around the option ROM.
      */
     __asm__ volatile (
+        "movw %0, %%ax\n"
+        "pushw %%ax\n"
+        "pushal\n"
         "pushw %%ds\n"
         "pushw %%es\n"
         "pushw %%fs\n"
         "pushw %%gs\n"
-        "movw $0xF000, %%ax\n"
-        "movw %%ax, %%es\n"
-        "movw %0, %%ax\n"
+        "movw 40(%%esp), %%ax\n"
+        "movw $0xF000, %%cx\n"
+        "movw %%cx, %%es\n"
         "movw $0xFFFF, %%bx\n"
         "movw $0xFFFF, %%dx\n"
         "xorw %%di, %%di\n"
@@ -84,10 +90,12 @@ static void vga_call_option_rom(uint16_t bdf)
         "popw %%gs\n"
         "popw %%fs\n"
         "popw %%es\n"
-        "popw %%ds"
+        "popw %%ds\n"
+        "popal\n"
+        "leal 2(%%esp), %%esp"
         :
         : "m"(bdf)
-        : "eax", "ebx", "ecx", "edx", "esi", "edi", "memory", "cc"
+        : "memory", "cc"
     );
 }
 
