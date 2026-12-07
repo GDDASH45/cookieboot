@@ -45,6 +45,7 @@ SECTIONS
         *(COMMON)
         __bss_end = .;
     } > RAM
+    __bss_size = SIZEOF(.bss);
 
     .reset_vector 0x000FFFF0 :
     {
