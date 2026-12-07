@@ -69,3 +69,32 @@ magic, `EBX` contains the BIOS drive number, `ESP` is `0x90000`, flat
 segments are loaded, paging is disabled, and interrupts remain disabled.
 CFI code must install its own IDT before enabling interrupts. Full BIOS interrupt
 services and memory detection also remain to be implemented.
+
+
+## Building a CFI application
+
+The `cfi/` directory contains the 32-bit CFI application startup and runtime.
+Place application C source files in that directory and define the entry point
+with the CFI ABI:
+
+```c
+#include "cfi.h"
+
+void CFI_ENTRY cfi_main(void)
+{
+    /* Application boot logic. */
+    ExitBootServices();
+}
+```
+
+Build it from the repository root with:
+
+```sh
+make -C cfi -j3
+```
+
+The result is `cfi/build/BOOT.CFI`, a raw 32-bit flat binary suitable for
+`\\BOOT\\BOOT.CFI` on a supported FAT volume. The startup stub clears BSS,
+calls `cfi_main()`, and calls `ExitBootServices()` if the entry function
+returns. `ExitBootServices()` currently disables interrupts and halts; it is
+a terminal endpoint, not a UEFI-style memory-map operation or an OS jump.
