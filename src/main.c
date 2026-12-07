@@ -1,6 +1,7 @@
 #include "vga.h"
 #include "vga_post.h"
 #include "boot.h"
+#include "interrupts.h"
 
 static void debug_putc(char c)
 {
@@ -21,6 +22,7 @@ void bios_main(void)
         debug_putc('p');
 
     vga_init();
+    bios_interrupts_init();
     debug_putc('V');
 
     debug_putc('B');
