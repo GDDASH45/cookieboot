@@ -20,10 +20,21 @@ bios_interrupts_init:
     xorw %ax, %ax
     movw %ax, %es
 
-    movw $(int10_handler - 0xF0000), %ax
+    /*
+     * Derive the handler's 16-bit offset at runtime. The assembler
+     * cannot encode a ROM VMA (0xF0000+) into a 16-bit immediate.
+     * The local CALL/POP obtains our current IP; the same-section
+     * difference to int10_handler is a link-independent constant.
+     */
+    callw .Lint10_get_ip
+.Lint10_get_ip:
+    popw %ax
+    addw $(int10_handler - .Lint10_get_ip), %ax
     movw %ax, %es:0x0040
 
-    movw $0xF000, %ax
+    /* The reset entry executes with CS=F000h. */
+    pushw %cs
+    popw %ax
     movw %ax, %es:0x0042
 
     popw %es
