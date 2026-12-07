@@ -18,7 +18,8 @@ hardware and QEMU.
 - FAT12, FAT16, and FAT32 volume detection on ATA disks (superfloppy and primary MBR partitions)
 - FAT root and subdirectory traversal to locate `\\BOOT\\BOOT.CFI`
 - Cluster-chain loading of the CFI image at physical `0x10000` (`1000:0000`)
-- Transfer of control to the CFI entry point with the BIOS drive number in `DL`
+- 32-bit protected-mode transition with flat code/data segments and paging disabled
+- Transfer of control to a raw 32-bit CFI flat binary at physical `0x10000` with a defined register handoff
 - VGA text output using the VGA text buffer at physical `0xB8000`
 - Port I/O helpers
 - 128 KiB ROM image generation
