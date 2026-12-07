@@ -340,6 +340,13 @@ static int is_eoc(const struct fat_volume *v, uint32_t cluster)
     return cluster >= 0x0FFFFFF8UL;
 }
 
+static int is_bad_cluster(const struct fat_volume *v, uint32_t cluster)
+{
+    if (v->type == FAT12) return cluster == 0x0FF7UL;
+    if (v->type == FAT16) return cluster == 0xFFF7UL;
+    return cluster == 0x0FFFFFF7UL;
+}
+
 static int find_in_cluster_dir(uint16_t io, uint16_t control, uint8_t drive,
                                const struct fat_volume *v, uint32_t first,
                                const char *name, uint32_t *found_cluster,
@@ -507,7 +514,7 @@ static int load_file(uint16_t io, uint16_t control, uint8_t drive,
         {
             if (!next_cluster(io, control, drive, v, cluster, &cluster))
                 return 0;
-            if (cluster >= FAT_EOC || cluster == 0x0FFFFFF7UL)
+            if (is_eoc(v, cluster) || is_bad_cluster(v, cluster))
                 return 0;
         }
     }
