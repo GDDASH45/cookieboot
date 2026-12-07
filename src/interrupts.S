@@ -20,7 +20,7 @@ bios_interrupts_init:
     xorw %ax, %ax
     movw %ax, %es
 
-    movw $int10_handler, %ax
+    movw $(int10_handler - 0xF0000), %ax
     movw %ax, %es:0x0040
 
     movw $0xF000, %ax
