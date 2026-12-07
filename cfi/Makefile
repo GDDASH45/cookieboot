@@ -6,7 +6,7 @@ BUILD   := build
 INCLUDE := ../include
 CFLAGS  := -m32 -ffreestanding -fno-pic -fno-pie -fno-stack-protector \
            -fno-builtin -fno-asynchronous-unwind-tables -mno-sse -mno-mmx \
-           -Wall -Wextra -O2 -I$(INCLUDE)
+           -Wall -Wextra -O2 -MMD -MP -I$(INCLUDE)
 ASFLAGS := --32
 LDFLAGS := -m elf_i386 -nostdlib -T link.ld
 
