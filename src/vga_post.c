@@ -58,27 +58,36 @@ static int vga_rom_validate(uint16_t *rom_size, uint16_t *pnp_offset)
     return 1;
 }
 
-static void vga_call_option_rom(uint16_t bdf, uint16_t pnp_offset)
+static void vga_call_option_rom(uint16_t bdf)
 {
     /*
      * PCI VGA option-ROM entry convention:
-     * AX = PCI BDF, BX = DX = FFFFh, ES:DI = BIOS/PnP information.
+     * AX = PCI BDF, BX = DX = FFFFh, ES:DI = system BIOS PnP pointer.
+     *
+     * CookieBIOS does not publish a PnP BIOS installation structure yet,
+     * so ES:DI is deliberately null rather than pointing into the option ROM.
      * The explicit far-call bytes encode a 16:16 pointer C000:0003.
      */
     __asm__ volatile (
+        "pushw %%ds\n"
         "pushw %%es\n"
+        "pushw %%fs\n"
+        "pushw %%gs\n"
         "movw $0xF000, %%ax\n"
         "movw %%ax, %%es\n"
         "movw %0, %%ax\n"
         "movw $0xFFFF, %%bx\n"
         "movw $0xFFFF, %%dx\n"
-        "movw %1, %%di\n"
+        "xorw %%di, %%di\n"
         ".byte 0x9A\n"
         ".word 0x0003, 0xC000\n"
-        "popw %%es"
+        "popw %%gs\n"
+        "popw %%fs\n"
+        "popw %%es\n"
+        "popw %%ds"
         :
-        : "m"(bdf), "m"(pnp_offset)
-        : "eax", "ebx", "edx", "edi", "memory", "cc"
+        : "m"(bdf)
+        : "eax", "ebx", "ecx", "edx", "esi", "edi", "memory", "cc"
     );
 }
 
@@ -98,7 +107,8 @@ int vga_post_init(void)
         return 0;
 
     (void)rom_size;
-    vga_call_option_rom(bdf, pnp_offset);
+    (void)pnp_offset;
+    vga_call_option_rom(bdf);
 
     /*
      * SeaVGABIOS installs INT 10h while its option ROM initializes.
