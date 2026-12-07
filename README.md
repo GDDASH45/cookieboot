@@ -15,8 +15,10 @@ hardware and QEMU.
 - INT 10h mode 03h request through the initialized VGA option ROM
 - Legacy IDE primary/secondary channel probing for ATA and ATAPI devices
 - Discovery-ordered boot menu with keyboard navigation
-- ATA LBA28 sector-zero read and boot-sector signature validation
-- Transfer of control to a selected ATA boot sector at `0000:7C00`
+- FAT12, FAT16, and FAT32 volume detection on ATA disks (superfloppy and primary MBR partitions)
+- FAT root and subdirectory traversal to locate `\\BOOT\\BOOT.CFI`
+- Cluster-chain loading of the CFI image at physical `0x10000` (`1000:0000`)
+- Transfer of control to the CFI entry point with the BIOS drive number in `DL`
 - VGA text output using the VGA text buffer at physical `0xB8000`
 - Port I/O helpers
 - 128 KiB ROM image generation
@@ -56,5 +58,9 @@ firmware can write bytes to I/O port `0xE9`.
 
 This is an early firmware bring-up project, not yet a complete PC BIOS. Floppy,
 USB, and NVMe discovery are not implemented. ATAPI devices are detected and
-listed, but El Torito CD-ROM boot is not implemented. Full BIOS interrupt
+listed, but El Torito boot is not implemented. FAT support currently reads
+512-byte sectors through legacy ATA PIO, supports superfloppy volumes and
+primary MBR partitions, and does not yet support extended/logical partitions,
+GPT, LBA48, or filesystem writes. CFI images are limited to 448 KiB and are
+entered at `1000:0000` with the BIOS drive number in `DL`. Full BIOS interrupt
 services and memory detection also remain to be implemented.
