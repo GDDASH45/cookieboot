@@ -16,18 +16,27 @@ SECTIONS
         *(.text .text.*)
     } > ROM
 
+    /*
+     * Real-mode data references use 16-bit offsets with DS=0.
+     * Keep constants in low RAM and copy their ROM image during entry.
+     */
     .rodata :
     {
+        __rodata_start = .;
         *(.rodata .rodata.*)
-    } > ROM
+        __rodata_end = .;
+    } > RAM AT> ROM
+    __rodata_load = LOADADDR(.rodata);
+    __rodata_size = SIZEOF(.rodata);
 
     .data :
     {
-        __data_load = LOADADDR(.data);
         __data_start = .;
         *(.data .data.*)
         __data_end = .;
     } > RAM AT> ROM
+    __data_load = LOADADDR(.data);
+    __data_size = SIZEOF(.data);
 
     .bss (NOLOAD) :
     {
