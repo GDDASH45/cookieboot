@@ -91,6 +91,7 @@ static int ata_wait(uint16_t io, uint8_t mask, uint8_t expected)
 static int disk_read(uint16_t io, uint16_t control,
                      uint8_t drive, uint32_t lba)
 {
+    cached_fat_sector = 0xFFFFFFFFUL;
     uint16_t destination = (uint16_t)(uintptr_t)sector_buffer;
 
     if (lba > 0x0FFFFFFFUL)
@@ -130,6 +131,7 @@ static int disk_read_to_load(uint16_t io, uint16_t control,
                              uint8_t drive, uint32_t lba,
                              uint16_t load_segment)
 {
+    cached_fat_sector = 0xFFFFFFFFUL;
     if (lba > 0x0FFFFFFFUL)
         return 0;
 
@@ -331,6 +333,13 @@ static int next_cluster(uint16_t io, uint16_t control, uint8_t drive,
     return 1;
 }
 
+static int is_eoc(const struct fat_volume *v, uint32_t cluster)
+{
+    if (v->type == FAT12) return cluster >= 0x0FF8UL;
+    if (v->type == FAT16) return cluster >= 0xFFF8UL;
+    return cluster >= 0x0FFFFFF8UL;
+}
+
 static int find_in_cluster_dir(uint16_t io, uint16_t control, uint8_t drive,
                                const struct fat_volume *v, uint32_t first,
                                const char *name, uint32_t *found_cluster,
@@ -361,6 +370,10 @@ static int find_in_cluster_dir(uint16_t io, uint16_t control, uint8_t drive,
                     return 0;
                 if (e[0] == 0xE5 || attr == 0x0F || (attr & 0x08))
                     continue;
+                if (name[8] == ' ' && !(attr & 0x10))
+                    continue;
+                if (name[8] == 'C' && (attr & 0x10))
+                    continue;
 
                 {
                     uint8_t j;
@@ -390,7 +403,7 @@ static int find_in_cluster_dir(uint16_t io, uint16_t control, uint8_t drive,
 
         if (!next_cluster(io, control, drive, v, cluster, &cluster))
             return 0;
-        if (cluster >= FAT_EOC || cluster == 0x0FFFFFF7UL)
+        if (is_eoc(v, cluster) || cluster == 0x0FFFFFF7UL)
             return 0;
     }
 
@@ -420,6 +433,8 @@ static int find_in_fixed_root(uint16_t io, uint16_t control, uint8_t drive,
             if (e[0] == 0x00)
                 return 0;
             if (e[0] == 0xE5 || e[11] == 0x0F || (e[11] & 0x08))
+                continue;
+            if (name[8] == ' ' && !(e[11] & 0x10))
                 continue;
 
             for (j = 0; j < 11; j++)
