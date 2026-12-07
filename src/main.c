@@ -1,4 +1,5 @@
 #include "vga.h"
+#include "vga_post.h"
 
 static void debug_putc(char c)
 {
@@ -12,6 +13,11 @@ static void debug_putc(char c)
 void bios_main(void)
 {
     debug_putc('M');
+
+    if (vga_post_init())
+        debug_putc('P');
+    else
+        debug_putc('p');
 
     vga_init();
     debug_putc('V');
