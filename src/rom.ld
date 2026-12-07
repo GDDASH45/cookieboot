@@ -27,6 +27,7 @@ SECTIONS
         __rodata_end = .;
     } > RAM AT> ROM
     __rodata_load = LOADADDR(.rodata);
+    __rodata_rom_offset = LOADADDR(.rodata) - 0x000F0000;
     __rodata_size = SIZEOF(.rodata);
 
     .data :
@@ -36,6 +37,7 @@ SECTIONS
         __data_end = .;
     } > RAM AT> ROM
     __data_load = LOADADDR(.data);
+    __data_rom_offset = LOADADDR(.data) - 0x000F0000;
     __data_size = SIZEOF(.data);
 
     .bss (NOLOAD) :
