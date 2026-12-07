@@ -202,9 +202,60 @@ static void boot_selected(const struct boot_device *device)
         __asm__ volatile ("cli; hlt");
 }
 
+static int keyboard_wait_input_empty(void)
+{
+    for (uint32_t timeout = 0; timeout < 100000UL; timeout++)
+    {
+        if (!(inb(0x64) & 0x02))
+            return 1;
+    }
+
+    return 0;
+}
+
+static int keyboard_wait_output_full(void)
+{
+    for (uint32_t timeout = 0; timeout < 100000UL; timeout++)
+    {
+        if (inb(0x64) & 0x01)
+            return 1;
+    }
+
+    return 0;
+}
+
+static int keyboard_send(uint8_t value)
+{
+    if (!keyboard_wait_input_empty())
+        return 0;
+
+    outb(0x60, value);
+
+    if (!keyboard_wait_output_full())
+        return 0;
+
+    return inb(0x60) == 0xFA;
+}
+
+static void keyboard_init(void)
+{
+    /* Drain stale controller output before enabling the first PS/2 port. */
+    for (uint8_t i = 0; i < 16 && (inb(0x64) & 0x01); i++)
+        (void)inb(0x60);
+
+    if (keyboard_wait_input_empty())
+    {
+        outb(0x64, 0xAE); /* Enable first PS/2 port. */
+        (void)keyboard_wait_input_empty();
+    }
+
+    /* F4 asks the keyboard to begin sending scan codes. */
+    (void)keyboard_send(0xF4);
+}
+
 static uint8_t keyboard_read(void)
 {
-    while (!(inb(0x64) & 1))
+    while (!(inb(0x64) & 0x01))
         ;
 
     return inb(0x60);
@@ -249,6 +300,7 @@ void boot_menu(void)
     uint8_t selected = 0;
     uint8_t key;
 
+    keyboard_init();
     discover_boot_devices();
     draw_menu(selected);
 
@@ -256,10 +308,10 @@ void boot_menu(void)
     {
         key = keyboard_read();
 
-        /* Ignore key releases and extended-key prefixes. */
-        if (key & 0x80)
+        /* Ignore key releases and the extended-key prefix. */
+        if (key == 0xE0 || key == 0xE1)
             continue;
-        if (key == 0xE0)
+        if (key & 0x80)
             continue;
 
         if (key == 0x48 && device_count)
