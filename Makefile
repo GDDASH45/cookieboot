@@ -44,7 +44,7 @@ $(BUILD)/%.o: $(SRC)/%.s | $(BUILD)
 	$(AS) $(ASFLAGS) $< -o $@
 
 $(BUILD)/%.o: $(SRC)/%.S | $(BUILD)
-	$(CC) -E -x assembler-with-cpp $< -o $(BUILD)/$*.s
+	$(CC) -E -x assembler-with-cpp -I$(INCLUDE) $< -o $(BUILD)/$*.s
 	$(AS) $(ASFLAGS) $(BUILD)/$*.s -o $@
 
 $(TARGET): $(OBJS) $(SRC)/rom.ld
