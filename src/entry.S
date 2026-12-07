@@ -23,6 +23,14 @@ bios_entry:
     movl $0x00007000, %esp
 
     /*
+     * POST/debug marker: entry point reached.
+     * QEMU can display this through I/O port 0xE9.
+     */
+    movw $0x00E9, %dx
+    movb $'B', %al
+    outb %al, %dx
+
+    /*
      * Enter the freestanding C firmware core.
      */
     calll bios_main
