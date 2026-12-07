@@ -2,6 +2,7 @@
 #include "boot.h"
 #include "io.h"
 #include "vga.h"
+#include "fat.h"
 
 #define ATA_PRIMARY_IO   0x1F0
 #define ATA_SECONDARY_IO 0x170
@@ -130,76 +131,20 @@ static void discover_boot_devices(void)
     ata_probe(ATA_SECONDARY_IO, ATA_SECONDARY_CTRL, 1, 0x83, "Secondary Slave");
 }
 
-static int ata_read_boot_sector(const struct boot_device *device)
-{
-    uint16_t io = device->io;
-
-    outb(io + ATA_REG_DRIVE, (uint8_t)(0xE0 | (device->drive << 4)));
-    ata_delay(device->control);
-
-    outb(io + ATA_REG_SECCOUNT, 1);
-    outb(io + ATA_REG_LBA0, 0);
-    outb(io + ATA_REG_LBA1, 0);
-    outb(io + ATA_REG_LBA2, 0);
-    outb(io + ATA_REG_COMMAND, ATA_CMD_READ_SECTORS);
-
-    if (!ata_wait(io, ATA_STATUS_DRQ, ATA_STATUS_DRQ))
-        return 0;
-
-    __asm__ volatile (
-        "xorw %%ax, %%ax\n"
-        "movw %%ax, %%es\n"
-        "movw $0x7C00, %%di\n"
-        "movw $256, %%cx\n"
-        "cld\n"
-        "rep insw"
-        :
-        : "d"(io + ATA_REG_DATA)
-        : "eax", "ecx", "edi", "memory", "cc"
-    );
-
-    if (inb(io + ATA_REG_STATUS) & ATA_STATUS_ERR)
-        return 0;
-
-    return *(volatile uint16_t *)0x7DFE == 0xAA55;
-}
-
 static void boot_selected(const struct boot_device *device)
 {
     if (device->type != BOOT_DEVICE_ATA)
     {
-        vga_print("\nThis device is detected, but ATAPI boot is not implemented yet.\n",
+        vga_print("\nThis device is detected, but ATAPI CFI boot is not implemented yet.\n",
                   VGA_COLOR_YELLOW);
         return;
     }
 
-    vga_print("\nReading boot sector...\n", VGA_COLOR_WHITE);
+    vga_print("\nSearching FAT volume for \\BOOT\\BOOT.CFI...\n",
+              VGA_COLOR_WHITE);
 
-    if (!ata_read_boot_sector(device))
-    {
-        vga_print("Boot failed: no valid boot sector or disk read error.\n",
-                  VGA_COLOR_RED);
-        return;
-    }
-
-    vga_print("Starting boot sector...\n", VGA_COLOR_GREEN);
-
-    __asm__ volatile (
-        "cli\n"
-        "xorw %%ax, %%ax\n"
-        "movw %%ax, %%ds\n"
-        "movw %%ax, %%es\n"
-        "movw %%ax, %%ss\n"
-        "movw $0x7C00, %%sp\n"
-        "movb %b0, %%dl\n"
-        "ljmp $0x0000, $0x7C00"
-        :
-        : "b"(device->bios_drive)
-        : "eax", "edx", "memory"
-    );
-
-    for (;;)
-        __asm__ volatile ("cli; hlt");
+    (void)fat_boot_cfi(device->io, device->control,
+                       device->drive, device->bios_drive);
 }
 
 static int keyboard_wait_input_empty(void)
