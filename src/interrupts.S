@@ -28,7 +28,7 @@ bios_interrupts_init:
 
     popw %es
     popw %ax
-    ret
+    retl
 
 /*
  * INT 10h register frame on entry:
