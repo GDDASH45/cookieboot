@@ -13,6 +13,10 @@ hardware and QEMU.
 - PCI bus-0 display-controller discovery
 - VGA PCI expansion-ROM mapping, signature/checksum validation, and initialization
 - INT 10h mode 03h request through the initialized VGA option ROM
+- Legacy IDE primary/secondary channel probing for ATA and ATAPI devices
+- Discovery-ordered boot menu with keyboard navigation
+- ATA LBA28 sector-zero read and boot-sector signature validation
+- Transfer of control to a selected ATA boot sector at `0000:7C00`
 - VGA text output using the VGA text buffer at physical `0xB8000`
 - Port I/O helpers
 - 128 KiB ROM image generation
