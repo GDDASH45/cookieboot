@@ -241,18 +241,22 @@ static int mount_volume(uint16_t io, uint16_t control, uint8_t drive,
         /* Otherwise interpret sector zero as an MBR partition table. */
         if (read16(sector_buffer + 510) == 0xAA55)
         {
+            uint32_t starts[4];
+
+            /* Preserve all partition LBAs before reusing sector_buffer. */
+            for (i = 0; i < 4; i++)
+                starts[i] = read32(sector_buffer + 446
+                                   + (uint16_t)i * 16 + 8);
+
             for (i = 0; i < 4; i++)
             {
-                const uint8_t *p = sector_buffer + 446 + (uint16_t)i * 16;
-                uint32_t start = read32(p + 8);
-
-                if (!p[4] || !start)
+                if (!starts[i])
                     continue;
 
-                if (!disk_read(io, control, drive, start))
+                if (!disk_read(io, control, drive, starts[i]))
                     continue;
 
-                if (valid_bpb(sector_buffer, v, start))
+                if (valid_bpb(sector_buffer, v, starts[i]))
                     return 1;
             }
         }
